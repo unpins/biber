@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /* Single-program dispatch for the embedded biber binary.
  *
  * perl's main() expects the first non-option argv to be the script to run. This
