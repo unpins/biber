@@ -21,7 +21,7 @@
 # The perl-side rewrites run by winfix-spike.sh (src/win/wf_*.pl) are scripts,
 # not patches: they edit what perl-cross's configure writes (config.sh, the
 # Makefile) or need the configured tree, and each dies on a missing anchor.
-{ ulib }:
+{ ulib, stagedPatched }:
 pkgs:
 let
   lib = pkgs.lib;
@@ -147,6 +147,17 @@ let
   LINEBREAK_SRC = pp.UnicodeLineBreak.src;
   PARAMSVALIDATE_SRC = pp.ParamsValidate.src;
   NETSSLEAY_SRC = pp.NetSSLeay.src;
+  # What the binary is made of, for its license file (nothing is a build input).
+  passthru.unpinComponents = [ winPerl winOpenssl winLibxml2 winLibxslt win32ShellQuote {
+      pname = "Win32-Unicode";
+      version = w32uVersion;
+      license = "Artistic-1.0-Perl OR GPL-1.0-or-later";
+      src = w32uSrc;
+      patches = [ ./patches/win32-unicode-sys-utime.patch ];
+    } ]
+    ++ stagedPatched pkgs.buildPackages.perlPackages biber [ ./patches/biber-utils-zip-paths.patch ]
+    ++ map (n: pp.${n}) [ "TextBibTeX" "XMLLibXML" "XMLLibXSLT" "UnicodeLineBreak" "ParamsValidate" "NetSSLeay" ]
+    ++ lib.attrValues pureXs;
   # perl source tarball -> its bundled cpan/Win32 (the Win32 module, an XS that
   # wraps the native Win32 API). Not a standalone perlPackage, so take it from
   # the perl dist; the same source the interpreter is built from.

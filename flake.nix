@@ -32,6 +32,14 @@
   outputs = { self, unpins-lib }:
     let
       ulib = unpins-lib.lib;
+      # The modules the build patches after staging them from the build-host
+      # biber, each with its patches, for the license file.
+      stagedPatched = bpp: biber: extra:
+        let patched = d: ps: d.overrideAttrs (o: { passthru = (o.passthru or { }) // { unpinPatches = ps; }; }); in [
+          (patched bpp.IOSocketSSL [ ./patches/io-socket-ssl-openssl-default-ca.patch ])
+          (patched bpp.LWPProtocolHttps [ ./patches/lwp-https-no-nix-ssl-cert-file.patch ])
+          (patched biber ([ ./patches/biber-utils-no-ca-fallbacks.patch ] ++ extra))
+        ];
 
       mk = pkgs:
         let
@@ -204,6 +212,8 @@
           # whole biber Perl closure through a (failing) cross compile. For native
           # x86_64 buildPackages.biber IS pkgs.biber, so this is a no-op there.
           biber = pkgs.buildPackages.biber;
+          # The XS built from their source tarballs (*_SRC below).
+          xsByPath = [ "TextBibTeX" "XMLLibXML" "XMLLibXSLT" "UnicodeLineBreak" "ParamsValidate" "NetSSLeay" ];
           # Upstream's own test controls (t/tdata: .bcf + .bib) for the build-
           # time check below. The version is in the name so a nixpkgs biber bump
           # misses the store path and fails on this hash instead of silently
@@ -264,6 +274,11 @@
             PARAMSVALIDATE_SRC = pp.ParamsValidate.src;
             NETSSLEAY_SRC = pp.NetSSLeay.src;
             meta = (biber.meta or { }) // { mainProgram = "biber"; };
+            # What the binary is made of, for its license file: the walk sees only
+            # libxml2/libxslt (the XS sources and perl come in by path).
+            passthru.unpinComponents = [ perl sp.openssl ]
+              ++ stagedPatched pkgs.buildPackages.perlPackages biber [ ]
+              ++ map (n: pp.${n}) xsByPath ++ lib.attrValues pureXs;
 
             buildPhase = ''
               runHook preBuild
@@ -708,7 +723,7 @@
           windows = pkgs: base: (winMod pkgs).embed;
         };
       };
-      winMod = import ./windows.nix { inherit ulib; };
+      winMod = import ./windows.nix { inherit ulib stagedPatched; };
     in
     # Ship: x86_64/aarch64-linux (native) + the four cross-linux arches
     # (i686/ppc64le/riscv64/armv7l, via the build-host-perl codegen flow) +
