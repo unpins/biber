@@ -151,7 +151,7 @@ let
   passthru.unpinComponents = [ winPerl winOpenssl winLibxml2 winLibxslt win32ShellQuote {
       pname = "Win32-Unicode";
       version = w32uVersion;
-      license = "Artistic-1.0-Perl OR GPL-1.0-or-later";
+      license = [ "Artistic-1.0-Perl" "GPL-1.0-or-later" ];
       src = w32uSrc;
       patches = [ ./patches/win32-unicode-sys-utime.patch ];
     } ]
